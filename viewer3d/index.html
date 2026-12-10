@@ -1950,6 +1950,12 @@ button { cursor: pointer; }
         .then(function (sample) { loadReport(sample, sample.image.name + ' · saved inference'); showArtifacts(sample); })
         .catch(function () { showMsg('Could not load the saved inference report. Open this page from http://127.0.0.1:8000 or use Load report JSON.'); });
     }
+    fetch('/api/health').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }).then(function (health) {
+      if (health && health.ready) return;
+      $('imageIn').disabled = true; $('planIn').disabled = true; $('btnAudit').disabled = true;
+      $('imageName').textContent = 'Hosted report viewer · audits run locally';
+      $('dataset').appendChild(document.createTextNode('  ·  saved report only; run the local server for new audits'));
+    });
     requestAnimationFrame(frame);
     window.__shelf = { orbit: function (az) {            // deterministic camera orbit around the shelf (used by scripts/render_3d_video.py)
       fitCamera('angle', true); var d = camera.position.clone().sub(controls.target), c = Math.cos(az), sn = Math.sin(az);

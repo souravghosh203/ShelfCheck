@@ -3,6 +3,8 @@
 __pycache__/
 *.py[cod]
 .pytest_cache/
+node_modules/
+.vercel/
 
 # Dataset downloads, derived images, and model/index artifacts may not be redistributed
 data/
@@ -18,3 +20,6 @@ results/real_demo/*_annotated.jpg
 
 # Locally rendered report output
 report/generated/
+
+.vercel
+.env*

@@ -1,5 +1,7 @@
 # ShelfCheck: retail shelf planogram compliance with open-set SKU recognition
 
+**Live hosted viewer:** [https://shelfcheck-delta.vercel.app](https://shelfcheck-delta.vercel.app) · **GitHub:** [souravghosh203/ShelfCheck](https://github.com/souravghosh203/ShelfCheck)
+
 CSE437 Computer Vision, **Project 5**. Given a shelf photo and its planogram, ShelfCheck detects every product facing, recognises it from a gallery that
 holds **one studio image per product** (or says *unknown*), aligns the shelf to the planogram and reports correct / misplaced / missing / unknown slots and a
 compliance percentage. New products are added by indexing one image, with no retraining. An **animated 3D shelf** (Three.js) replays the pipeline for any result.
@@ -31,6 +33,10 @@ python scripts/make_splits.py              # freeze splits + SHA-256, then `git 
 | **Demo** (Gradio, public link on Colab) | `python scripts/demo_app.py --share` |
 | **Integrated local workbench** | `python scripts/serve_viewer.py` |
 | Whole project on a CPU with synthetic data | `python scripts/run_all_smoke.py` (`--quick` for a few minutes) |
+
+## Hosted viewer
+
+The static viewer is deployed at [https://shelfcheck-delta.vercel.app](https://shelfcheck-delta.vercel.app). It displays the saved real inference report and annotated shelf image included in this project. Uploading a new shelf image and running the trained detector, DINOv2 recognition, planogram compliance, and violation analysis requires the local Python backend described below; Vercel hosts the viewer and its saved report, not the model runtime. See [DEPLOYMENT.md](DEPLOYMENT.md).
 
 ## Run the integrated local workbench
 
