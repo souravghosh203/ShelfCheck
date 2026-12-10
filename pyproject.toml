@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shelfcheck"
+version = "1.0.0"
+description = "Retail shelf planogram compliance with open-set SKU recognition (CSE437 project 5)"
+requires-python = ">=3.10"
+dependencies = ["numpy", "scipy", "opencv-python-headless", "pillow", "PyYAML", "tqdm", "transformers", "safetensors", "flask>=3.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

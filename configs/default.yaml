@@ -1,0 +1,145 @@
+# ShelfCheck - default configuration.
+# Nothing in the code base hard-codes a path or a threshold: change it here, or override
+# on the command line with  --set section.key=value  (repeatable).
+# Values marked "TUNED" are overwritten by configs/tuned.yaml, which is produced by
+# scripts/tune_thresholds.py from VALIDATION data only (requirement C4).
+
+seed: 1337
+
+paths:
+  sku110k_root: data/SKU110K_fixed          # contains images/ and annotations/annotations_{train,val,test}.csv
+  gp_root: data/Grocery_products            # contains Training/ (gallery) and Testing/store*/images/
+  gp180_root: data/Planogram_Dataset        # contains annotations/*.csv and planograms/*.json
+  splits_dir: splits
+  runs_dir: runs
+  index_dir: index
+  results_dir: results
+
+# ------------------------------------------------------------------ data protocol
+splits:
+  sku110k_train_images: 3000      # seeded subset of the official train list (compute budget, C3)
+  sku110k_val_images: 300         # seeded subset of the official val list
+  sku110k_test_images: 500        # seeded subset of the official test list (A1 needs >= 500)
+  gp180_val_images: 20            # brief: 20 validation / 50 test out of the 70 GP-180 images
+  gp180_test_images: 50
+  openset_unknown_fraction: 0.20  # brief: 20 % of gallery products removed and treated as unknown
+  openset_seed: 2024
+
+gallery:
+  skip_regex: ["^Background.*$", "^.*/[Oo]riginals?$"]   # folders of the Grocery Products release that are not products
+  image_extensions: [".jpg", ".jpeg", ".png"]
+
+planogram:
+  north_is_up: true               # direction semantics of the Tonioni planogram graph, verify with scripts/inspect_data.py
+
+# ------------------------------------------------------------------ F1 detector
+detector:
+  arch: fasterrcnn_resnet50_fpn_v2      # or fasterrcnn_mobilenet_v3_large_fpn (fast, for smoke tests)
+  weights: coco                         # coco | imagenet | none
+  min_size: 1024
+  max_size: 1600
+  box_detections_per_img: 400
+  rpn_pre_nms_top_n_test: 3000
+  rpn_post_nms_top_n_test: 1500
+  box_nms_thresh: 0.5                   # TUNED on SKU-110K val
+  trainable_backbone_layers: 3
+
+train:
+  epochs: 6
+  batch_size: 4
+  lr: 0.01
+  momentum: 0.9
+  weight_decay: 0.0001
+  warmup_iters: 300
+  max_side: 1600                        # images are down-scaled on load to keep the dataloader fast
+  num_workers: 2
+  amp: true
+  hflip: true
+  color_jitter: 0.2
+  grad_clip: 10.0
+  max_gpu_minutes: 110                  # hard stop: brief allows <= 2 GPU-hours for the detector
+  val_images_per_epoch: 100
+  val_every_iters: 0                    # 0 = once per epoch
+  log_every: 20
+
+inference:
+  score_thr: 0.30                       # TUNED on GP-180 val (maximises F1 of box matching)
+  tiling:
+    enabled: true
+    tile: 1024
+    overlap: 0.25
+    edge_margin: 6                      # drop boxes touching an internal tile border (they are cut products)
+    also_full_image: true               # add one down-scaled full-image pass (large products)
+  nms_iou: 0.55
+
+# ------------------------------------------------------------------ F2/F3 recognition
+recognition:
+  active: dinov2                        # recognizer used by pipeline / demo / A3-A6 ("best approach")
+  crop_pad: 0.02                        # relative padding around a detected box before cropping
+  top_k: 5
+  augment:
+    n_views: 4                          # synthetic views of the single studio image (F2 constraint)
+    enabled: true
+  local:                                # (a) SIFT / ORB + ratio test + RANSAC
+    descriptor: sift
+    max_keypoints: 300
+    canonical_height: 256
+    ratio: 0.75
+    ransac_reproj_px: 4.0
+    shortlist: 12
+    min_matches: 5
+  backbones:
+    resnet50:  {pretrained: true, arch: resnet50, input_size: 224}
+    dinov2:    {pretrained: true, model_name: facebook/dinov2-small, input_size: 224, pool: cls_mean}
+    clip:      {pretrained: true, model_name: openai/clip-vit-base-patch32, input_size: 224}
+    handcrafted: {}                      # classical global descriptor (colour histogram + HOG)
+  rerank:
+    enabled: false                      # geometric re-ranking of the top candidates (F3, optional)
+    topn: 5
+    weight: 0.15
+    inlier_saturation: 25
+
+openset:
+  mode: max_similarity                  # unknown if best similarity < threshold
+  thresholds: {}                        # TUNED per recognizer on val, e.g. {dinov2: 0.52}
+  default_threshold: 0.5
+  target_unknown_rejection: 0.70        # A4
+  max_known_top1_drop_pp: 5.0           # A4
+
+# ------------------------------------------------------------------ F4 shelf structure
+shelf:
+  row_mode: auto                        # auto (gap threshold) | planogram (cut at the R-1 largest gaps)
+  row_gap_factor: 0.6                   # gap > factor * median box height starts a new row
+  max_slant_deg: 20
+  align:
+    sub_cost: 0.9                       # < gap_cost so that a swap (2 substitutions) beats 'missing + extra' on ties
+    unknown_sub_cost: 0.55              # an "unknown" detection is cheaper to align to a slot than a wrong known SKU
+    gap_cost: 1.0
+    use_topk: true                      # soft label costs from the recognizer top-k list
+    topk_floor: 0.5
+  unknown_counts_as_noncompliant: true
+
+# ------------------------------------------------------------------ F5 violation injection
+violations:
+  rate: 0.15                            # brief: 10-20 %
+  mix: {swap: 0.4, remove: 0.3, insert: 0.3}
+  seed: 7
+
+# ------------------------------------------------------------------ evaluation
+eval:
+  iou_thr: 0.5
+  max_dets: 300
+  proposal_recall_one_to_one: true      # stricter definition; the looser "any proposal covers" value is reported too
+  latency_runs: 100
+  latency_warmup: 5
+  thresholds:                           # acceptance criteria from the brief
+    a1_map50: 0.80
+    a2_recall: 0.85
+    a3_top1: 0.65
+    a3_top5: 0.85
+    a4_reject: 0.70
+    a4_max_drop_pp: 5.0
+    a5_detect: 0.80
+    a5_false_alarm: 0.10
+    a6_seconds_per_image: 5.0
+    a6_index_seconds: 30.0

@@ -1,0 +1,20 @@
+# Python environments and generated interpreter files
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Dataset downloads, derived images, and model/index artifacts may not be redistributed
+data/
+!data/
+data/*
+!data/DATA_MANIFEST.json
+runs/
+index/
+
+# User audit uploads and generated overlays
+results/audits/
+results/real_demo/*_annotated.jpg
+
+# Locally rendered report output
+report/generated/

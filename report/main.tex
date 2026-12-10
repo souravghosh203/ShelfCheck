@@ -1,0 +1,87 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{graphicx}
+\title{ShelfCheck: Open-Set Product Recognition and Planogram Compliance on Retail Shelves}
+\author{\IEEEauthorblockN{TODO: Student names}\IEEEauthorblockA{Department of CSE, Daffodil International University\\TODO: student IDs and contact}}
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Retail shelf audits require dense product detection, recognition from a small catalogue, and comparison with a store planogram. We present ShelfCheck, a pipeline that detects class-agnostic product facings, retrieves candidate SKUs from a gallery containing one studio reference per product, rejects low-confidence matches as unknown, groups detections into shelf rows, and aligns them with planned slots. The implementation includes classical and learned detector/recognizer comparisons, deterministic violation injection, report generation, and an interactive 3D viewer. This handoff contains one saved real audit and a detector checkpoint, but not the complete public benchmark datasets or frozen test split. Consequently, acceptance metrics are reported as not measured here; the single audit and preliminary validation figure are not presented as test performance. The experiments and team-specific details marked TODO must be completed before this draft is a final submission.
+\end{abstract}
+
+\begin{IEEEkeywords}
+retail analytics, object detection, image retrieval, open-set recognition, planogram compliance
+\end{IEEEkeywords}
+
+\section{Introduction}
+Retailers use planograms to assign products to shelf locations. An audit must find many small, adjacent items, identify them despite changes in viewpoint and lighting, and locate missing, misplaced, unknown, and extra products. A closed-set SKU classifier also requires retraining when products change. ShelfCheck instead uses nearest-neighbour retrieval against a gallery and permits a single reference image to be added without training a new classifier.
+
+Dense shelves are challenging detection scenes: products may be nearly identical and boxes touch or overlap. SKU-110K was introduced to evaluate object detection in such packed retail imagery \cite{goldman2019}. Product recognition and layout verification have also been studied jointly, including graph-based shelf compliance \cite{tonioni2017} and deep product retrieval pipelines \cite{tonioni2018}. Recent self-supervised visual representations such as DINOv2 offer a feature space for retrieval without training a per-SKU classifier \cite{oquab2023}.
+
+This project implements the CSE437 ShelfCheck brief. Its contribution is an integrated, inspectable pipeline and local demo. The handoff notes describe a preliminary detector trained for 250 iterations and a validation AP50 near 0.387 on a 20-image subset. This is below the requested A1 target and is validation evidence only. The included 26.7\% compliance is one sample audit, not a benchmark estimate.
+
+\section{Data and Evaluation Protocol}
+The brief specifies SKU-110K for class-agnostic detector training and testing, Grocery Products / GroZi-3.2k for studio reference images, and GP-180 shelf images, annotations, and planograms for recognition and compliance. The intended protocol reserves 20 GP-180 images for validation and 50 for test, and removes a seeded 20\% of catalogue products to form unknown SKUs. The released SKU-110K split is 8,219/588/2,936 images for train/validation/test \cite{goldman2019}.
+
+This handoff does not contain the complete SKU-110K or GP-180 data, split lists, split hashes, tuning record, or training log. Handoff notes say the converted Grocery Products source had 121 valid image/planogram pairs; this must not be described as the complete official GP-180 archive. The manifest at \texttt{data/DATA\_MANIFEST.json} records only known source information and marks missing versions and download dates as unknown. Reproducible benchmark evaluation cannot be run until the original permitted data and frozen split files are restored.
+
+The evaluation code isolates detection (SKU-110K AP@0.5 and GP-180 proposal recall), retrieval (top-1/top-5 on annotated crops), open-set rejection (held-out gallery SKUs), and end-to-end planogram violation detection. Thresholds are intended to be selected on validation data only. The acceptance targets are those in the course brief; the test split must remain untouched until the split manifest is committed.
+
+\section{Method}
+\subsection{Detection}
+The main detector is a one-class Faster R-CNN with a feature pyramid. High-resolution inputs are processed as overlapping tiles, optionally supplemented by a resized full-image pass. Tile coordinates are mapped back to the source image, detections cut by internal tile boundaries are removed, and the remaining proposals are merged with non-maximum suppression. A classical colour/contrast region detector is provided as a baseline. The supplied checkpoint is an emergency MobileNetV3 Large FPN checkpoint and must be loaded with its matching architecture; it is not the default ResNet50 FPN v2 architecture in the generic config.
+
+\subsection{Recognition and Open-Set Decision}
+Each detected box is padded and represented by a retrieval model. Implemented choices include local SIFT/ORB features with geometric verification, a handcrafted descriptor, CNN embeddings, DINOv2, and CLIP. Embeddings are indexed by SKU and compared by cosine similarity. The highest-ranked candidate is accepted only if its score reaches a validation-selected open-set threshold; otherwise the crop receives the unknown label. Optional local-feature reranking can refine near-duplicate candidates. The gallery protocol permits one studio reference per SKU plus synthetic views derived from that image; no per-SKU classifier is trained.
+
+\subsection{Shelf Alignment and Reporting}
+Detections are grouped into rows and ordered left to right. A sequence alignment step matches each detected row to the ordered planogram slots using recognition evidence and gap costs. The resulting statuses are correct, misplaced, missing, unknown, and extra. Compliance is the fraction of planned slots counted as correct under the configured unknown policy. The pipeline serializes its slots, boxes, scores, timings, and metadata as JSON and CSV and draws color-coded annotations. The Three.js viewer reads the same report schema and visualizes shelf facings and expected slots.
+
+\subsection{Violation Protocol and Catalogue Update}
+The seeded planogram editor supports swaps, removals, and insertions at a configured 10--20\% rate. Evaluation compares the pipeline's alerts against injected ground truth and counts false alarms only on unchanged slots. A catalogue command embeds a single new reference image and updates the retrieval index without detector or classifier retraining. These code paths require evaluation on the frozen test set before their acceptance criteria can be claimed.
+
+\section{Implementation and Demo}
+The Python package is under \texttt{src/shelfcheck/}; scripts provide training, indexing, validation tuning, evaluation, ablations, error analysis, CLI audit, and local web serving. The integrated viewer preserves the supplied UI and accepts a shelf image and optional JSON/TXT planogram. A local audit returns the actual pipeline report, annotated image, JSON/CSV downloads, and 3D shelf. It also loads the saved \texttt{192.jpg} sample report. The explicit ``Demo shelf'' action is synthetic and is labelled accordingly.
+
+\section{Results}
+\begin{table}[t]
+\caption{Acceptance status from this handoff. N/M means not measured on the required frozen test split.}
+\centering
+\begin{tabular}{lll}
+\toprule
+Criterion & Target & Test result\\
+\midrule
+A1 SKU-110K AP@0.5 & $\geq 0.80$ & N/M\\
+A2 GP-180 proposal recall & $\geq 0.85$ & N/M\\
+A3 known crop top-1/top-5 & $\geq 0.65/0.85$ & N/M\\
+A4 unknown reject / known drop & $\geq 0.70/\leq5$ pp & N/M\\
+A5 violation recall / false alarms & $\geq0.80/\leq0.10$ & N/M\\
+A6 T4 latency / SKU indexing & $\leq5$ s / $\leq30$ s & N/M\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The supplied report for one shelf image records 82 facings in four detected rows: 4 correct, 4 misplaced, 0 missing, 7 unknown, and 67 extra; its reported compliance is 26.67\%. The report records 4,088.09 ms total inference time, with detector time 3,633.73 ms and recognition time 443.63 ms. Handoff notes attribute this run to a Kaggle Tesla T4. These values describe only \texttt{192.jpg}; the timing is not a 100-run mean/p95 measurement and the compliance is not a test-set metric. The handoff's validation AP50 near 0.387 is preliminary validation evidence and does not satisfy A1.
+
+A fresh local CPU request through the integrated API on the supplied \texttt{192.jpg}/planogram pair returned 103 facings: 7 correct, 2 misplaced, 0 missing, 6 unknown, and 88 extra, with 46.67\% sample compliance and 70,111.58 ms total time. This differs from the saved T4 report. The run confirms the local upload/inference/artifact path; because the compute environment and possibly config differ, this discrepancy is not evidence of a model improvement or a controlled comparison. See \texttt{report/runtime\_validation.md}; investigate checkpoint/config parity before drawing conclusions.
+
+\section{Ablations and Error Analysis}
+Implemented ablations compare tiled with single-pass detection, gallery augmentation, recognizer families, geometric reranking, open-set rejection, and alignment variants. No ablation results are included in the supplied package. After restoring the data, run at least two ablations on the same held-out protocol and report all measured values, sample counts, and thresholds.
+
+The error-analysis script measures missed and spurious detections, SKU confusions, false accepts/rejects, and audit false alarms. It exports query/predicted/true product mosaics and objective crop factors. Proposed experiments are attached to each category and marked unrun; the authors must inspect the images, group at least ten actual failures by cause, and record whether the proposed fixes were tested. No failure images or result tables are fabricated in this draft.
+
+\section{Ethics, Limitations, and Reproducibility}
+The listed datasets have research/education restrictions; their images and trained artifacts must not be redistributed without permission. The repository ignore rules exclude local data, model weights, indexes, and source-image overlays. Verify that no such files are present in version-control history before publication. The precise dataset release, download date, and licence for each supplied artifact remain unknown and must be completed from the actual archive documentation.
+
+Current limits include the short emergency detector training run, the reported validation AP50 gap, the small converted dataset described in the handoff, missing frozen splits, and the absence of held-out metrics. Generalization to a new store, planogram direction assumptions, product variants, and CPU performance remain to be evaluated. Reproducibility requires recording software versions, hardware, random seeds, dataset hashes, split hashes, validation-only thresholds, and the exact checkpoint hash.
+
+The source includes fixed-seed configs and command-line scripts. However, no Git metadata, split files, complete training log, benchmark outputs, or final error-analysis figures arrived with this handoff. The demo and code paths are present, but the common requirements for frozen split provenance, measured acceptance criteria, 100-run latency, live held-out demonstration, and a completed 6--8 page results report are not yet evidenced. The requirement audit and AI-usage record are maintained in \texttt{PROJECT\_COMPLIANCE.md} and \texttt{report/ai\_usage\_log.md}.
+
+\section*{Acknowledgment}
+TODO: list team members' actual contributions and acknowledgments.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}

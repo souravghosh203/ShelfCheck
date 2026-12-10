@@ -1,0 +1,18 @@
+# PINNED to the versions this project was developed and tested with (requirement C10).
+# torch / torchvision are not listed: install the build that matches your CUDA (Colab already has one) -
+# tested with torch 2.15.0 / torchvision 0.29.2. If pip reports a conflict with the preinstalled Colab packages,
+# use requirements-loose.txt (same packages, minimum versions only) and note the versions in results.json
+# (evaluate.py records the full environment automatically).
+numpy==2.5.3
+scipy==1.18.1
+opencv-python-headless==5.0.0.93
+pillow==12.3.0
+PyYAML==6.0.3
+tqdm==4.70.1
+transformers==5.24.1      # DINOv2 and CLIP vision towers (weights come from the Hugging Face hub)
+safetensors==0.8.0
+matplotlib==3.11.2        # report figures
+gradio==6.32.0            # demo app
+Flask==3.1.3              # local viewer UI and inference API
+gdown==6.5.2              # Google Drive download of Grocery Products
+pytest==9.1.1

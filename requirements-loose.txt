@@ -1,0 +1,16 @@
+# Core (torch / torchvision are NOT pinned here: Colab already ships a CUDA build; locally install the matching
+# wheel from https://pytorch.org first, e.g.  pip install torch torchvision)
+numpy>=1.26
+scipy>=1.11
+opencv-python-headless>=4.9
+pillow>=10.0
+PyYAML>=6.0
+tqdm>=4.66
+transformers>=4.40        # DINOv2 and CLIP vision towers (weights come from the Hugging Face hub)
+safetensors>=0.4
+# Demo and data helpers
+gradio>=4.40
+flask>=3.0                # local viewer UI and inference API
+gdown>=5.1                # Google Drive download of Grocery Products
+# Tests
+pytest>=8.0

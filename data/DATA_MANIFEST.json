@@ -1,0 +1,30 @@
+[
+  {
+    "dataset": "SKU-110K",
+    "source_url": "https://github.com/eg4000/SKU110K_CVPR19",
+    "version": "not recorded in the supplied handoff",
+    "download_date": null,
+    "license_note": "Research use; verify the dataset's current terms before redistribution.",
+    "local_status": "No source images or annotations are present in this handoff.",
+    "sha256": null
+  },
+  {
+    "dataset": "Grocery Products / GroZi-3.2k",
+    "source_url": "https://drive.google.com/file/d/1vvB1hvKhr4pE8zUpPImlogA6kof-kLVN/view",
+    "version": "converted subset; exact source release not recorded",
+    "download_date": null,
+    "license_note": "Research/education use; verify the source release terms before redistribution.",
+    "local_status": "Handoff notes report 121 valid image/planogram pairs in the converted source, but those source files are not present here. One shelf image/report pair is included.",
+    "sha256": null
+  },
+  {
+    "dataset": "GP-180 annotations and planograms",
+    "source_url": "https://alessiotonioni.github.io/publication/planogram",
+    "fixes_url": "https://gist.github.com/laitalaj/09778eab24c0d16b8447d6ca3360c7b2",
+    "version": "annotation release/fix revision not recorded in the supplied handoff",
+    "download_date": null,
+    "license_note": "Non-commercial research/education use per the project brief; verify source terms.",
+    "local_status": "Only the s3_192 planogram is included; full annotations and the 20/50 split are absent.",
+    "sha256": null
+  }
+]
